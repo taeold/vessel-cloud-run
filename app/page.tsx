@@ -38,24 +38,21 @@ function percentile(values: number[], p: number): number | null {
   return sorted[idx]
 }
 
-const DEPLOY_TABS = {
-  nobuild: {
-    label: "Cloud Run --no-build (osonly24)",
-    cmd: `npm run build -- --standalone --target linux-x64 && gcloud beta run deploy vessel-cloud-run --source dist --no-build --base-image=osonly24 --command=./vessel-cloud-run --args="--host,0.0.0.0" --region us-central1 --allow-unauthenticated`,
-    note: "0.53 s local cross-compile + 13.6 s deploy. No Dockerfile, no Docker daemon, no Cloud Build.",
-  },
-  script: {
-    label: "1-command script",
-    cmd: "./deploy.sh",
-    note: "Runs the exact same --no-build osonly24 deploy and pre-wires VESSEL_ORIGIN for form actions.",
-  },
-} as const
+const DEPLOY_SNIPPET = `npm run build -- --standalone --target linux-x64
+
+gcloud beta run deploy vessel-cloud-run \\
+  --source dist \\
+  --no-build \\
+  --base-image=osonly24 \\
+  --command=./vessel-cloud-run \\
+  --args="--host,0.0.0.0" \\
+  --region us-central1 \\
+  --allow-unauthenticated`
 
 export default function Page({ data, pending }: PageProps<typeof load, typeof action>) {
   const { runtime } = data
 
   const [activeTabId, setActiveTabId] = useState<PerfTab["id"]>("ssr")
-  const [deployTab, setDeployTab] = useState<keyof typeof DEPLOY_TABS>("nobuild")
   const [copied, setCopied] = useState(false)
   const [surge, setSurge] = useState(0)
   const [samples, setSamples] = useState<LiveSample[]>([])
@@ -104,7 +101,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
   async function copyCommand() {
     try {
-      await navigator.clipboard.writeText(DEPLOY_TABS[deployTab].cmd)
+      await navigator.clipboard.writeText(DEPLOY_SNIPPET)
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
     } catch {
@@ -320,46 +317,25 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               <code>--no-build</code> on <code>osonly24</code>.
             </p>
             <p className="rail-note">
-              No Dockerfile, no local Docker, and no Cloud Build step.
+              No Dockerfile, no Docker daemon, no Cloud Build. Full guide and container fallback in
+              the{" "}
+              <a href="https://github.com/taeold/vessel-cloud-run#readme" target="_blank" rel="noreferrer">
+                README
+              </a>
+              .
             </p>
           </div>
 
           <div className="circ-body">
-            <div className="tab-row" role="tablist" aria-label="Deploy mode">
-              {(["nobuild", "script"] as const).map(key => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={deployTab === key}
-                  className={deployTab === key ? "tab-btn active" : "tab-btn"}
-                  onClick={() => { setDeployTab(key); setCopied(false) }}
-                >
-                  {DEPLOY_TABS[key].label}
+            <div className="snippet-card">
+              <div className="snippet-head">
+                <span>0.5 s build · 13.6 s deploy</span>
+                <button type="button" className="btn-inline" onClick={copyCommand}>
+                  {copied ? "Copied" : "Copy"}
                 </button>
-              ))}
+              </div>
+              <pre className="dockerfile-preview"><code>{DEPLOY_SNIPPET}</code></pre>
             </div>
-
-            <div className="cmd-box">
-              <code>{DEPLOY_TABS[deployTab].cmd}</code>
-              <button type="button" className="btn-inline" onClick={copyCommand}>
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-            <p className="chart-footnote">{DEPLOY_TABS[deployTab].note}</p>
-
-            <pre className="dockerfile-preview"><code>{`# 1. Cross-compile Blood + V8 binary (~0.5 s)
-npm run build -- --standalone --target linux-x64
-
-# 2. Deploy straight to Cloud Run (~13.6 s, no Docker, no build)
-gcloud beta run deploy vessel-cloud-run \\
-  --source dist \\
-  --no-build \\
-  --base-image=osonly24 \\
-  --command=./vessel-cloud-run \\
-  --args="--host,0.0.0.0" \\
-  --region us-central1 \\
-  --allow-unauthenticated`}</code></pre>
           </div>
         </section>
       </main>

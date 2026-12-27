@@ -585,6 +585,27 @@ code {
   background: rgba(61, 18, 26, 0.45);
 }
 
+.snippet-card {
+  border: 1px solid var(--rule-strong);
+  background: var(--surface);
+}
+
+.snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  font: 500 12.5px/1 PlexMono, monospace;
+  color: var(--ink-3);
+}
+
+.snippet-card .dockerfile-preview {
+  margin: 0;
+  border: 0;
+}
+
 .dockerfile-preview {
   margin: 18px 0 0;
   padding: 14px 16px;
