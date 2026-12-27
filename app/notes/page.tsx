@@ -1,5 +1,6 @@
 import { Link, type ActionContext, type LoadContext, type PageProps } from "vessel-react"
 import { getRuntimeSnapshot } from "../../lib/runtime.server"
+import "../../lib/fonts.css"
 import "../style.css"
 
 function parseCookieNote(cookieHeader: string): string {
@@ -23,6 +24,7 @@ export function load({ request }: LoadContext) {
     revision: runtime.revision,
     instanceId: runtime.instanceId,
     deployMode: runtime.deployMode,
+    execEnv: runtime.execEnv,
   }
 }
 
@@ -41,19 +43,18 @@ export function action({ formData, headers, request }: ActionContext) {
 export default function NotesPage({ data, actionData, pending }: PageProps<typeof load, typeof action>) {
   return (
     <main className="subpage">
-      <title>Form Action · Vessel on Cloud Run</title>
-      <p className="eyebrow">Same-page load() + action() over HTTPS proxy</p>
+      <title>Form Action · Circulation</title>
       <h1>Cloud Run Form Action Probe</h1>
       <p>
         Submitting this form verifies Vessel&apos;s same-origin POST protection behind Cloud Run&apos;s
-        TLS terminator (<code>VESSEL_ORIGIN</code>) and sets an <code>HttpOnly</code> cookie
-        (with <code>Secure</code> when <code>request.url</code> resolves to <code>https:</code>).
+        TLS terminator (<code>VESSEL_ORIGIN</code>) and sets an <code>HttpOnly</code> cookie (with{" "}
+        <code>Secure</code> when <code>request.url</code> resolves to <code>https:</code>).
       </p>
       <dl className="kv-list">
         <div><dt>Saved note (cookie)</dt><dd><code>{data.note || "(none yet)"}</code></dd></div>
         <div><dt>Observed origin</dt><dd><code>{data.origin}</code></dd></div>
         <div><dt>Protocol</dt><dd><code>{data.protocol}</code></dd></div>
-        <div><dt>Instance</dt><dd><code>{data.instanceId} ({data.deployMode})</code></dd></div>
+        <div><dt>Instance / Env</dt><dd><code>{data.instanceId} ({data.deployMode} · {data.execEnv})</code></dd></div>
       </dl>
       <form method="post" className="note-form">
         <label htmlFor="note-input">Update cookie note</label>
@@ -63,7 +64,7 @@ export default function NotesPage({ data, actionData, pending }: PageProps<typeo
             name="note"
             type="text"
             defaultValue={data.note}
-            placeholder="e.g. Blood runs smoothly on Cloud Run"
+            placeholder="e.g. Blood runs through Vessels on Cloud Run"
             maxLength={140}
           />
           <button type="submit" disabled={pending}>
@@ -72,7 +73,7 @@ export default function NotesPage({ data, actionData, pending }: PageProps<typeo
         </div>
         {actionData?.error && <p className="form-error" role="alert">{actionData.error}</p>}
       </form>
-      <p className="back-row"><Link href="/">← Back home</Link></p>
+      <p className="back-row"><Link href="/">← Back to Circulation</Link></p>
     </main>
   )
 }

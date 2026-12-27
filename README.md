@@ -50,20 +50,25 @@ To run `--engine node` with the same image, add `--args="--engine,node"`.
 
 ---
 
-## Choosing a Vessel Mode on Cloud Run
+## Choosing a Vessel Mode & Execution Environment (Gen1 vs Gen2)
 
-Measured on Cloud Run (`us-central1`, 1 vCPU, 512 MiB, `vessel-react@0.2.0-alpha.19`):
+Measured on 6 matched Cloud Run revisions (`us-central1`, 1 vCPU, 512 MiB, `vessel-react@0.2.0-alpha.19`, 25 sequential warm requests + 32 requests at concurrency 16):
 
-| Mode | Container Size | Cold Start (scale-from-zero) | Warm SSR `/` (`Server-Timing`) | Structured JSON Logs | Full Vessel Features |
+| Mode | Exec Env | Container Size | Seq SSR p50 (`handler`) | 16-way Burst `handler` p50 (p95) | Blood→Node IPC p50 (16-way burst) |
 | --- | --- | --- | --- | --- | --- |
-| **Blood + Node 22** | `404 MB` | `~811 ms` | `1.2–1.7 ms` handler (+`~1 ms` `ingress` IPC) | Yes (`VESSEL_ACCESS_LOG=json`) | Yes |
-| **Direct Node (`--engine node`)** | `404 MB` | similar to Blood+Node | **`1.2–1.5 ms`** handler (no IPC hop) | Yes (`VESSEL_ACCESS_LOG=json`) | Yes (+64 MiB body / 60 min timeout) |
-| **Standalone (Blood + V8)** | **`189 MB`** | **`~399 ms`** | `1.5–1.6 ms` handler | No | Subset (no catch-all, streaming, `onShutdown`, multipart, redirects, or Node-only APIs) |
+| **Standalone (Blood + V8)** | **Gen1** | `189 MB` | **`0.48 ms`** | **`0.28 ms`** (`0.42 ms`) | `0 ms` (in-process V8) |
+| **Standalone (Blood + V8)** | **Gen2** | `189 MB` | `0.73 ms` | `0.52 ms` (`1.72 ms`) | `0 ms` (in-process V8) |
+| **Direct Node (`--engine node`)** | **Gen1** | `404 MB` | `0.83 ms` | `0.48 ms` (`0.74 ms`) | `0 ms` (single process) |
+| **Direct Node (`--engine node`)** | **Gen2** | `404 MB` | `1.09 ms` | `0.58 ms` (`0.79 ms`) | `0 ms` (single process) |
+| **Blood + Node 22** | **Gen2** | `404 MB` | `1.15 ms` | `0.61 ms` (`1.03 ms`) | **`1.92 ms`** (`12.67 ms` p95) |
+| **Blood + Node 22** | **Gen1** | `404 MB` | `0.82 ms` | `0.70 ms` (`1.67 ms`) | `4.46 ms` (`15.97 ms` p95) |
 
-**Practical recommendation for Cloud Run today:**
-- Use **`--engine node`** for full-featured apps: Google Frontend (GFE) already handles TLS, HTTP/2 & HTTP/3, and buffering, so skipping the Blood→Node Unix socket hop simplifies the container to a single process and unlocks higher body/timeout limits (`VESSEL_MAX_BODY_BYTES` up to 64 MiB, `VESSEL_REQUEST_TIMEOUT_MS` up to `3600000` ms) matching Cloud Run's limits.
-- Use **Blood + Node 22** if you serve lots of static/public assets directly from the container and want Blood's native static handler.
-- Use **`--standalone`** if cold-start speed (~400 ms) and minimal container size (~189 MB on `debian:bookworm-slim`) matter most and your app stays within Vessel's standalone API subset.
+Cold start (scale-from-zero, startup CPU boost enabled): **`399 ms`** Standalone vs **`811 ms`** Blood + Node 22.
+
+**Key Gen1 vs Gen2 takeaways:**
+- **Running Blood + Node? Pick Gen2.** Blood forwards dynamic routes to Node over a local Unix socket in `.vessel/`. Under 16-way concurrency, Gen1's gVisor syscall interception makes that IPC hop **2.33× slower** (`4.46 ms` vs `1.92 ms` p50). Gen2's native Linux kernel removes that tax.
+- **Running single-process (`--engine node` or `--standalone`)? Gen1 is surprisingly fast.** With zero local Unix-socket IPC, Standalone Gen1 hit **`0.28 ms` p50 / `0.42 ms` p95** under 16-way burst, and `--engine node` Gen1 hit **`0.48 ms` p50 / `0.74 ms` p95**.
+- **Want full Node APIs + high body/timeout limits?** Use **`--engine node`** (`VESSEL_MAX_BODY_BYTES` up to 64 MiB, `VESSEL_REQUEST_TIMEOUT_MS` up to 60 min). Blood hardcodes `BODY_LIMIT = 1 MiB`, `DEADLINE = 10s`, and `CLIENT_LIMIT = 256`.
 
 ---
 

@@ -11,6 +11,7 @@ set -euo pipefail
 
 MODE="${1:-blood}"
 REGION="${REGION:-us-central1}"
+EXEC_ENV="${EXEC_ENV:-gen2}"
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
 
 if [[ -z "${PROJECT_ID}" ]]; then
@@ -24,30 +25,33 @@ case "${MODE}" in
   blood)
     SERVICE="${SERVICE:-vessel-cloud-run}"
     VESSEL_ORIGIN="${VESSEL_ORIGIN:-https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app}"
-    echo "Deploying ${SERVICE} (mode: blood) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
+    echo "Deploying ${SERVICE} (mode: blood, env: ${EXEC_ENV}) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
     gcloud run deploy "${SERVICE}" \
       --project "${PROJECT_ID}" \
       --region "${REGION}" \
+      --execution-environment "${EXEC_ENV}" \
       --source . \
       --allow-unauthenticated \
       --memory 512Mi \
       --cpu 1 \
-      --set-env-vars "DEPLOY_MODE=blood-node,RUNTIME_LABEL=node-22.24-blood,VESSEL_ACCESS_LOG=json,VESSEL_ORIGIN=${VESSEL_ORIGIN}"
+      --args="--engine,blood" \
+      --set-env-vars "DEPLOY_MODE=blood-${EXEC_ENV},EXEC_ENV=${EXEC_ENV},RUNTIME_LABEL=blood-node-${EXEC_ENV},VESSEL_ACCESS_LOG=json,VESSEL_ORIGIN=${VESSEL_ORIGIN}"
     ;;
 
   node)
     SERVICE="${SERVICE:-vessel-cloud-run-node}"
     VESSEL_ORIGIN="${VESSEL_ORIGIN:-https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app}"
-    echo "Deploying ${SERVICE} (mode: node) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
+    echo "Deploying ${SERVICE} (mode: node, env: ${EXEC_ENV}) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
     gcloud run deploy "${SERVICE}" \
       --project "${PROJECT_ID}" \
       --region "${REGION}" \
+      --execution-environment "${EXEC_ENV}" \
       --source . \
       --allow-unauthenticated \
       --memory 512Mi \
       --cpu 1 \
       --args="--engine,node" \
-      --set-env-vars "DEPLOY_MODE=node-only,RUNTIME_LABEL=node-22.24-direct,VESSEL_ACCESS_LOG=json,VESSEL_ORIGIN=${VESSEL_ORIGIN}"
+      --set-env-vars "DEPLOY_MODE=node-${EXEC_ENV},EXEC_ENV=${EXEC_ENV},RUNTIME_LABEL=node-direct-${EXEC_ENV},VESSEL_ACCESS_LOG=json,VESSEL_ORIGIN=${VESSEL_ORIGIN}"
     ;;
 
   standalone)
@@ -60,15 +64,16 @@ case "${MODE}" in
       --region "${REGION}" \
       --config cloudbuild.standalone.yaml \
       --substitutions="_IMAGE=${IMAGE}" .
-    echo "Deploying ${SERVICE} (mode: standalone) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
+    echo "Deploying ${SERVICE} (mode: standalone, env: ${EXEC_ENV}) with VESSEL_ORIGIN=${VESSEL_ORIGIN}..."
     gcloud run deploy "${SERVICE}" \
       --project "${PROJECT_ID}" \
       --region "${REGION}" \
+      --execution-environment "${EXEC_ENV}" \
       --image "${IMAGE}" \
       --allow-unauthenticated \
       --memory 512Mi \
       --cpu 1 \
-      --set-env-vars "DEPLOY_MODE=standalone,RUNTIME_LABEL=blood-v8-standalone,VESSEL_ORIGIN=${VESSEL_ORIGIN}"
+      --set-env-vars "DEPLOY_MODE=standalone-${EXEC_ENV},EXEC_ENV=${EXEC_ENV},RUNTIME_LABEL=blood-v8-${EXEC_ENV},VESSEL_ORIGIN=${VESSEL_ORIGIN}"
     ;;
 
   *)
