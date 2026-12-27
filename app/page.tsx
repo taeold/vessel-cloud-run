@@ -1,26 +1,16 @@
 import { useEffect, useState } from "react"
-import { Link, type LoadContext, type PageProps } from "vessel-react"
+import { type LoadContext, type PageProps } from "vessel-react"
 import { CLOUD_RUN_METRICS, LIVE_SHOWCASE_MODES, type PerfTab } from "../lib/benchmarks"
 import { CirculationCanvas } from "../lib/circulation"
 import { getRuntimeSnapshot, recordPulse } from "../lib/runtime.server"
 import "../lib/fonts.css"
 import "./style.css"
 
-export function load({ request }: LoadContext) {
-  const runtime = getRuntimeSnapshot()
-  const url = new URL(request.url)
-  const originMatches =
-    !runtime.vesselOrigin || runtime.vesselOrigin.replace(/\/$/, "") === url.origin
-
-  return {
-    runtime,
-    observedOrigin: url.origin,
-    originMatches,
-  }
+export function load(_ctx: LoadContext) {
+  return { runtime: getRuntimeSnapshot() }
 }
 
-// Return nothing and set no headers so Vessel refreshes hydrated data in place
-// with zero 303 page reload and zero layout shift. (Cookie action tested on /notes.)
+// No response headers -> Vessel refreshes hydrated data in place with zero layout shift.
 export function action() {
   recordPulse()
 }
@@ -30,7 +20,6 @@ type LiveSample = {
   rttMs: number
   engine: string
   handlerMs: number | null
-  ingressMs: number | null
   instanceId: string
 }
 
@@ -54,17 +43,17 @@ const DEPLOY_TABS = {
   prebuilt: {
     label: "OS-only · no remote build",
     cmd: "npm run build -- --standalone --target linux-x64 && docker build -f Dockerfile.prebuilt -t $IMG . && gcloud run deploy vessel-cloud-run --image $IMG",
-    note: "0.65 s local cross-compile → 4-line debian:bookworm-slim image (no npm ci, no Node.js, no remote build stage). 189 MB total.",
+    note: "0.5 s local cross-compile → 6-line debian:bookworm-slim image (no npm ci, no Node.js, ~20 MB pushed).",
   },
   source: {
-    label: "1-command script (Blood)",
+    label: "1-command script",
     cmd: "./deploy.sh standalone",
-    note: "Builds and deploys the single Blood + V8 binary to Cloud Run and pre-wires VESSEL_ORIGIN automatically on the first deploy.",
+    note: "Builds and deploys the single Blood + V8 binary to Cloud Run and sets VESSEL_ORIGIN automatically.",
   },
   regular: {
-    label: "Blood + Node 22 (full APIs)",
+    label: "Blood + Node 22",
     cmd: "./deploy.sh blood",
-    note: "Full Node.js 22 runtime + native Blood listener + VESSEL_ACCESS_LOG=json structured Cloud Logging.",
+    note: "Full Node.js 22 runtime + native Blood HTTP listener + structured JSON Cloud Logging.",
   },
 } as const
 
@@ -73,6 +62,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
   const isStandalone = runtime.deployMode.includes("standalone")
   const activeModeKey = isStandalone ? "standalone" : "blood"
   const runtimeDisplay = isStandalone ? "Blood + V8" : "Blood + Node 22"
+
   const [activeTabId, setActiveTabId] = useState<PerfTab["id"]>("ssr")
   const [deployTab, setDeployTab] = useState<keyof typeof DEPLOY_TABS>("prebuilt")
   const [copied, setCopied] = useState(false)
@@ -103,14 +93,13 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
         const res = await fetch(`/api/probe?run=${Date.now()}-${idx}`, { cache: "no-store" })
         const rttMs = Math.round(performance.now() - t0)
         const st = res.headers.get("server-timing")
-        const engine = res.headers.get("x-bless-engine") ?? "unknown"
+        const engine = res.headers.get("x-bless-engine") ?? "blood"
         const json = await res.json() as { runtime?: { instanceId?: string } }
         return {
           n: idx + 1,
           rttMs,
           engine,
           handlerMs: parseTimingNum(st, "handler"),
-          ingressMs: parseTimingNum(st, "ingress"),
           instanceId: json.runtime?.instanceId ?? "—",
         } satisfies LiveSample
       })
@@ -118,7 +107,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
       setSamples(results)
       setSurge(s => s + 1)
     } catch {
-      setBurstError("Could not reach /api/probe. Check your connection and try again.")
+      setBurstError("Could not reach /api/probe. Try again in a moment.")
     } finally {
       setRunningBurst(false)
     }
@@ -141,18 +130,13 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
       <header className="circ-topbar">
         <a className="circ-brand" href="/">
-          <svg aria-hidden="true" viewBox="0 0 24 32" width="16" height="21" fill="currentColor">
+          <svg aria-hidden="true" viewBox="0 0 24 32" width="15" height="20" fill="currentColor">
             <path d="M12 1C12 1 2 13.4 2 20.5C2 26.3 6.5 31 12 31C17.5 31 22 26.3 22 20.5C22 13.4 12 1 12 1Z" />
           </svg>
           <span>Circulation</span>
-          <span className="circ-sep" aria-hidden="true">/</span>
-          <span className="circ-subbrand">Vessel × Cloud Run</span>
         </a>
-        <nav className="circ-nav" aria-label="Diagnostic routes">
-          <Link href="/static-page">Zero-JS</Link>
-          <Link href="/notes">Action</Link>
-          <Link href="/cached">Cache</Link>
-          <a href="/api/probe">Probe JSON</a>
+        <nav className="circ-nav" aria-label="Links">
+          <a href="https://vesseljs.com" target="_blank" rel="noreferrer">Vessel</a>
           <a href="https://github.com/taeold/vessel-cloud-run" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
       </header>
@@ -165,8 +149,8 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               Blood <em>runs</em> through Vessels.
             </h1>
             <p className="circ-lead">
-              Your Vessel app is alive on Google Cloud Run — powered by Blood with
-              sub-millisecond React SSR and zero-JS static pages.
+              Your Vessel app is alive on Google Cloud Run — sub-millisecond React SSR powered by
+              Blood.
             </p>
 
             <div className="circ-actions">
@@ -189,8 +173,8 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                 disabled={runningBurst}
               >
                 <span className="btn-label-stack">
-                  <span className={runningBurst ? "is-hidden" : ""}>Sprint 10 live requests</span>
-                  <span className={runningBurst ? "" : "is-hidden"} aria-hidden={!runningBurst}>Sprinting 10…</span>
+                  <span className={runningBurst ? "is-hidden" : ""}>Run 10 live requests</span>
+                  <span className={runningBurst ? "" : "is-hidden"} aria-hidden={!runningBurst}>Running 10…</span>
                 </span>
               </button>
             </div>
@@ -199,10 +183,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               <div>
                 <dt>Engine</dt>
                 <dd>{runtimeDisplay}</dd>
-              </div>
-              <div>
-                <dt>Service</dt>
-                <dd title={runtime.service}>{runtime.service}</dd>
               </div>
               <div>
                 <dt>Instance</dt>
@@ -216,10 +196,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                 <dt>Uptime</dt>
                 <dd>{(runtime.uptimeMs / 1000).toFixed(1)}s</dd>
               </div>
-              <div>
-                <dt>Port</dt>
-                <dd>{runtime.port}</dd>
-              </div>
             </dl>
           </div>
         </section>
@@ -228,11 +204,11 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
           <div className="circ-rail">
             <h2 id="bench-heading">really fast</h2>
             <p>
-              Real numbers measured on Cloud Run (<code>us-central1</code> · 1 vCPU · 512 MiB)
-              running Vessel <code>0.2.0-alpha.19</code>.
+              Measured on Cloud Run (<code>us-central1</code> · 1 vCPU · 512 MiB) running Vessel{" "}
+              <code>0.2.0-alpha.19</code>.
             </p>
             <p className="rail-note">
-              Blood compiles your app and V8 into one 53 MB binary in 0.65 s — no Node.js runtime
+              Blood compiles your app and V8 into one 53 MB binary in 0.5 s — no Node.js runtime
               required in production.
             </p>
           </div>
@@ -296,37 +272,10 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
             <p className="chart-footnote">{activeTab.subnote}</p>
 
-            <div className="rev-switcher">
-              <span className="rev-switcher-label">Try live on Cloud Run</span>
-              <div className="rev-links">
-                {LIVE_SHOWCASE_MODES.map(ep => (
-                  <a
-                    key={ep.mode}
-                    href={ep.url}
-                    className={activeModeKey === ep.mode ? "rev-link current" : "rev-link"}
-                  >
-                    {ep.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="circ-band" aria-labelledby="live-heading">
-          <div className="circ-rail">
-            <h2 id="live-heading">live pulse</h2>
-            <p>
-              Don&apos;t take a static chart&apos;s word for it — fire 10 parallel requests at this
-              container right now and inspect real <code>Server-Timing</code> headers.
-            </p>
-          </div>
-
-          <div className="circ-body">
             <div className="sprint-panel">
               <div className="sprint-head">
                 <div className="sprint-summary">
-                  <span>Live <code>/api/probe</code> burst</span>
+                  <span>Live container benchmark</span>
                   {liveP50 !== null && (
                     <span className="sprint-pills">
                       <code>p50 {liveP50.toFixed(2)} ms</code>
@@ -351,8 +300,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                     <tr>
                       <th>#</th>
                       <th>Engine</th>
-                      <th>Handler</th>
-                      <th>IPC ingress</th>
+                      <th>Server handler</th>
                       <th>Client RTT</th>
                       <th>Instance</th>
                     </tr>
@@ -363,7 +311,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                         <td>{s.n}</td>
                         <td>{s.engine}</td>
                         <td>{s.handlerMs !== null ? `${s.handlerMs.toFixed(2)} ms` : "—"}</td>
-                        <td>{s.ingressMs !== null ? `${s.ingressMs.toFixed(2)} ms` : "0.00 ms"}</td>
                         <td>{s.rttMs} ms</td>
                         <td>{s.instanceId}</td>
                       </tr>
@@ -372,43 +319,24 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                 </table>
               ) : (
                 <p className="sprint-empty">
-                  Hit &ldquo;Run 10 requests&rdquo; to measure live Blood handler latency, p50/p95,
-                  and Cloud Run instance reuse on this exact container.
+                  Fire 10 parallel requests against this container to inspect live{" "}
+                  <code>Server-Timing</code> latency right in your browser.
                 </p>
               )}
             </div>
 
-            <div className="check-list">
-              <div className="check-item">
-                <span className="check-dot ok" aria-hidden="true" />
-                <div>
-                  <strong>Port contract</strong>
-                  <span>Bound to <code>PORT={runtime.port}</code> on <code>0.0.0.0</code> as non-root UID <code>65532</code>.</span>
-                </div>
-              </div>
-              <div className="check-item">
-                <span className={data.originMatches ? "check-dot ok" : "check-dot warn"} aria-hidden="true" />
-                <div>
-                  <strong>Same-origin HTTPS</strong>
-                  <span>
-                    Observed <code>{data.observedOrigin}</code> ·{" "}
-                    <code>VESSEL_ORIGIN={runtime.vesselOrigin ?? "(unset)"}</code>
-                  </span>
-                </div>
-              </div>
-              <div className="check-item">
-                <span className="check-dot warn" aria-hidden="true" />
-                <div>
-                  <strong>Cloud Run GFE trace headers</strong>
-                  <span>
-                    GFE injects <code>traceparent</code> + <code>x-cloud-trace-context</code>,
-                    currently bypassing <code>X-Bless-Cache</code> (tracked in{" "}
-                    <a href="https://github.com/handotdev/vessel/issues/30" target="_blank" rel="noreferrer">
-                      handotdev/vessel#30
-                    </a>
-                    ).
-                  </span>
-                </div>
+            <div className="rev-switcher">
+              <span className="rev-switcher-label">Live on Cloud Run</span>
+              <div className="rev-links">
+                {LIVE_SHOWCASE_MODES.map(ep => (
+                  <a
+                    key={ep.mode}
+                    href={ep.url}
+                    className={activeModeKey === ep.mode ? "rev-link current" : "rev-link"}
+                  >
+                    {ep.label}
+                  </a>
+                ))}
               </div>
             </div>
           </div>
@@ -416,10 +344,10 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
         <section className="circ-band" aria-labelledby="deploy-heading">
           <div className="circ-rail">
-            <h2 id="deploy-heading">no remote build</h2>
+            <h2 id="deploy-heading">deploy to cloud run</h2>
             <p>
-              Vessel cross-compiles a standalone Linux binary in under a second — drop it into an
-              OS-only <code>debian:bookworm-slim</code> image and ship straight to Cloud Run.
+              Cross-compile a standalone Linux binary in 0.5 s, drop it into an OS-only{" "}
+              <code>debian:bookworm-slim</code> image, and deploy straight to Cloud Run.
             </p>
           </div>
 
@@ -453,13 +381,6 @@ ENV PORT=8080
 COPY --chown=65532:65532 dist/vessel-cloud-run ./vessel-cloud-run
 USER 65532:65532
 ENTRYPOINT ["/app/vessel-cloud-run", "--host", "0.0.0.0"]`}</code></pre>
-
-            <div className="probe-links">
-              <Link href="/static-page"><code>/static-page</code> · 0 B client JS prerendered HTML</Link>
-              <Link href="/notes"><code>/notes</code> · Same-page POST action &amp; Secure cookie</Link>
-              <Link href="/cached"><code>/cached</code> · 30s public loader cache probe</Link>
-              <a href="/api/probe"><code>/api/probe</code> · Raw headers &amp; runtime JSON</a>
-            </div>
           </div>
         </section>
       </main>

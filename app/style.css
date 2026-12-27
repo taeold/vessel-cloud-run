@@ -549,6 +549,7 @@ code {
 
 /* Live sprint table */
 .sprint-panel {
+  margin-top: 28px;
   border: 1px solid var(--rule);
   background: var(--surface);
   padding: 16px 18px;
