@@ -22,7 +22,7 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
     id: "ssr",
     label: "Cloud Run SSR",
     headlineStat: "0.28 ms",
-    headlineCopy: "median React SSR handler under 16 concurrent clients on Cloud Run — powered by Blood + embedded V8 in a single binary.",
+    headlineCopy: "median React SSR handler across 16 concurrent clients on Cloud Run.",
     subnote: "Measured live on Cloud Run (us-central1 · 1 vCPU · 512 MiB · Vessel 0.2.0-alpha.19). See vesseljs.com/benchmarks for cross-framework Linux comparisons (1.08 ms vs 19.02 ms Next.js).",
     bars: [
       { id: "api", label: "JSON API (/api/probe)", tag: "standalone", value: 0.25, unit: "ms", detail: "p50 server handler · Blood + V8 in-process", highlight: true },
@@ -35,7 +35,7 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
     id: "cold",
     label: "Cold Start & Image",
     headlineStat: "399 ms",
-    headlineCopy: "scale-from-zero cold start on Cloud Run — half the time and less than half the image size of a Node.js container.",
+    headlineCopy: "scale-from-zero cold start on Cloud Run. Half the time and half the image size of Node.js.",
     subnote: "Standalone packs Blood, V8, React routes, CSS, and public assets into one 53 MB Linux executable running on debian:bookworm-slim with no Node.js installed.",
     bars: [
       { id: "cold-sa", label: "Cold start · Standalone (Blood + V8)", tag: "189 MB image", value: 399, unit: "ms", detail: "53 MB binary on OS-only debian:bookworm-slim", highlight: true },
@@ -46,7 +46,7 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
     id: "deploy",
     label: "Build & Deploy",
     headlineStat: "0.65 s",
-    headlineCopy: "to cross-compile the entire Linux x64 Blood + V8 binary locally — ship an OS-only container with no remote build step.",
+    headlineCopy: "to cross-compile the Linux x64 binary locally. Ship an OS-only image with no remote build.",
     subnote: "vessel build --standalone --target linux-x64 compiles from macOS or Linux in under a second. Your Cloud Run image needs no npm ci, no TypeScript, and no Node.js layer.",
     bars: [
       { id: "b-reg", label: "vessel build (bundle + tsc parallel)", tag: "local", value: 0.43, unit: "s", detail: "6 routes · esbuild + tsgo + prerender", highlight: true },
@@ -58,7 +58,7 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
     id: "zerojs",
     label: "Zero-JS Output",
     headlineStat: "0 B",
-    headlineCopy: "browser JavaScript shipped on static/prerendered pages — verified automatically at build time with vessel explain.",
+    headlineCopy: "browser JavaScript on prerendered pages, verified at build time with vessel explain.",
     subnote: "Vessel strips client hydration completely when a page needs no hooks, while keeping full React interactivity on dynamic routes like this one.",
     bars: [
       { id: "js-static", label: "/static-page (prerender = true)", tag: "mode: html", value: 0, unit: "KB", detail: "760 B HTML · 0 B client JS", highlight: true },

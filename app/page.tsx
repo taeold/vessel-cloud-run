@@ -149,8 +149,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               Blood <em>runs</em> through Vessels.
             </h1>
             <p className="circ-lead">
-              Your Vessel app is alive on Google Cloud Run — sub-millisecond React SSR powered by
-              Blood.
+              Vessel running on Google Cloud Run. Sub-millisecond React SSR, powered by Blood.
             </p>
 
             <div className="circ-actions">
@@ -204,12 +203,11 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
           <div className="circ-rail">
             <h2 id="bench-heading">really fast</h2>
             <p>
-              Measured on Cloud Run (<code>us-central1</code> · 1 vCPU · 512 MiB) running Vessel{" "}
+              Measured on Cloud Run (<code>us-central1</code>, 1 vCPU, 512 MiB) with Vessel{" "}
               <code>0.2.0-alpha.19</code>.
             </p>
             <p className="rail-note">
-              Blood compiles your app and V8 into one 53 MB binary in 0.5 s — no Node.js runtime
-              required in production.
+              Blood packs the app and V8 into one 53 MB binary in 0.5 s. No Node.js in the container.
             </p>
           </div>
 
@@ -319,8 +317,8 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                 </table>
               ) : (
                 <p className="sprint-empty">
-                  Fire 10 parallel requests against this container to inspect live{" "}
-                  <code>Server-Timing</code> latency right in your browser.
+                  Send 10 parallel requests to this container and read its{" "}
+                  <code>Server-Timing</code> headers.
                 </p>
               )}
             </div>
@@ -346,8 +344,8 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
           <div className="circ-rail">
             <h2 id="deploy-heading">deploy to cloud run</h2>
             <p>
-              Cross-compile a standalone Linux binary in 0.5 s, drop it into an OS-only{" "}
-              <code>debian:bookworm-slim</code> image, and deploy straight to Cloud Run.
+              Cross-compile a Linux binary in 0.5 s, copy it into{" "}
+              <code>debian:bookworm-slim</code>, and deploy.
             </p>
           </div>
 
