@@ -211,7 +211,22 @@ code {
   cursor: progress;
 }
 
+.btn-label-stack {
+  display: inline-grid;
+  align-items: center;
+}
+
+.btn-label-stack > span {
+  grid-area: 1 / 1;
+}
+
+.btn-label-stack > span.is-hidden {
+  visibility: hidden;
+}
+
 .btn-count {
+  min-width: 3ch;
+  text-align: right;
   padding-left: 10px;
   border-left: 1px solid rgba(255, 255, 255, 0.28);
   font: 600 13px/1 PlexMono, monospace;
@@ -268,7 +283,9 @@ code {
   font: 500 13px/1.35 PlexMono, monospace;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Asymmetric Blood-lang editorial rail + body bands */
@@ -493,7 +510,7 @@ code {
 .check-list {
   display: grid;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-top: 24px;
 }
 
 .check-item {
@@ -550,6 +567,43 @@ code {
   gap: 10px;
   margin-bottom: 12px;
   font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.sprint-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sprint-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sprint-pills code {
+  color: var(--red-hot);
+  border-color: var(--red-dim);
+  background: rgba(61, 18, 26, 0.45);
+}
+
+.dockerfile-preview {
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  overflow-x: auto;
+}
+
+.dockerfile-preview code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.55;
   color: var(--ink-2);
 }
 

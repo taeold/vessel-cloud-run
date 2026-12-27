@@ -1,87 +1,81 @@
-export type BenchmarkBar = {
+export type PerfBar = {
   id: string
   label: string
-  gen: "gen1" | "gen2"
-  engine: "standalone" | "node" | "blood"
+  tag: string
   value: number
   unit: string
   detail: string
   highlight?: boolean
 }
 
-export type BenchmarkTab = {
-  id: "burst" | "ssr" | "ipc" | "cold"
+export type PerfTab = {
+  id: "ssr" | "cold" | "deploy" | "zerojs"
   label: string
   headlineStat: string
   headlineCopy: string
   subnote: string
-  bars: BenchmarkBar[]
+  bars: PerfBar[]
 }
 
-export const CLOUD_RUN_BENCHMARKS: BenchmarkTab[] = [
-  {
-    id: "burst",
-    label: "16-way Burst SSR",
-    headlineStat: "0.28 ms",
-    headlineCopy: "median server handler on Standalone (Gen1) under 16 concurrent clients — 18× less total server time than Blood + Node on Gen1.",
-    subnote: "32 concurrent requests (16 workers) to / · Cloud Run us-central1 · 1 vCPU · 512 MiB · Vessel 0.2.0-alpha.19. Lower is better.",
-    bars: [
-      { id: "s1", label: "Standalone · Gen1", gen: "gen1", engine: "standalone", value: 0.28, unit: "ms", detail: "p95 0.42 ms · in-process V8", highlight: true },
-      { id: "n1", label: "Node Engine · Gen1", gen: "gen1", engine: "node", value: 0.48, unit: "ms", detail: "p95 0.74 ms · single process" },
-      { id: "s2", label: "Standalone · Gen2", gen: "gen2", engine: "standalone", value: 0.52, unit: "ms", detail: "p95 1.72 ms · in-process V8" },
-      { id: "n2", label: "Node Engine · Gen2", gen: "gen2", engine: "node", value: 0.58, unit: "ms", detail: "p95 0.79 ms · single process" },
-      { id: "b2", label: "Blood + Node · Gen2", gen: "gen2", engine: "blood", value: 2.52, unit: "ms", detail: "1.92 ms IPC + 0.61 ms handler" },
-      { id: "b1", label: "Blood + Node · Gen1", gen: "gen1", engine: "blood", value: 5.16, unit: "ms", detail: "4.46 ms gVisor IPC + 0.70 ms handler" },
-    ],
-  },
-  {
-    id: "ipc",
-    label: "Blood IPC (Gen1 vs Gen2)",
-    headlineStat: "2.33×",
-    headlineCopy: "faster Blood → Node Unix-socket IPC on Gen2 under 16-way burst (1.92 ms vs 4.46 ms on Gen1 gVisor).",
-    subnote: "Blood proxies live routes to Node over a local Unix socket in .vessel/. Gen1 intercepts every socket syscall in gVisor; Gen2 runs a full Linux kernel.",
-    bars: [
-      { id: "s-ipc", label: "Standalone · In-Process", gen: "gen1", engine: "standalone", value: 0.0, unit: "ms", detail: "0 ms IPC · Blood + V8 share one binary", highlight: true },
-      { id: "n-ipc", label: "Node Engine · Direct", gen: "gen1", engine: "node", value: 0.0, unit: "ms", detail: "0 ms IPC · Node listens on PORT directly" },
-      { id: "b1-seq", label: "Blood + Node · Gen1 (1 client)", gen: "gen1", engine: "blood", value: 0.67, unit: "ms", detail: "p95 1.28 ms sequential" },
-      { id: "b2-seq", label: "Blood + Node · Gen2 (1 client)", gen: "gen2", engine: "blood", value: 0.81, unit: "ms", detail: "p95 1.32 ms sequential" },
-      { id: "b2-b", label: "Blood + Node · Gen2 (16 burst)", gen: "gen2", engine: "blood", value: 1.92, unit: "ms", detail: "p95 12.67 ms · native Linux sockets", highlight: true },
-      { id: "b1-b", label: "Blood + Node · Gen1 (16 burst)", gen: "gen1", engine: "blood", value: 4.46, unit: "ms", detail: "p95 15.97 ms · gVisor syscall tax" },
-    ],
-  },
+export const CLOUD_RUN_METRICS: PerfTab[] = [
   {
     id: "ssr",
-    label: "Sequential SSR (p50)",
-    headlineStat: "0.48 ms",
-    headlineCopy: "median single-client React SSR on Standalone (Gen1) — 2.4× faster than Blood + Node on Gen2.",
-    subnote: "25 sequential warm requests to / after 5 warmup hits · Server-Timing handler duration (ms). Lower is better.",
+    label: "Cloud Run SSR",
+    headlineStat: "0.28 ms",
+    headlineCopy: "median React SSR handler under 16 concurrent clients on Cloud Run — powered by Blood + embedded V8 in a single binary.",
+    subnote: "Measured live on Cloud Run (us-central1 · 1 vCPU · 512 MiB · Vessel 0.2.0-alpha.19). See vesseljs.com/benchmarks for cross-framework Linux comparisons (1.08 ms vs 19.02 ms Next.js).",
     bars: [
-      { id: "ssr-s1", label: "Standalone · Gen1", gen: "gen1", engine: "standalone", value: 0.48, unit: "ms", detail: "render 0.28 ms · API 0.25 ms", highlight: true },
-      { id: "ssr-s2", label: "Standalone · Gen2", gen: "gen2", engine: "standalone", value: 0.73, unit: "ms", detail: "render 0.33 ms · API 0.30 ms" },
-      { id: "ssr-b1", label: "Blood + Node · Gen1", gen: "gen1", engine: "blood", value: 0.82, unit: "ms", detail: "render 0.42 ms (+0.67 ms IPC)" },
-      { id: "ssr-n1", label: "Node Engine · Gen1", gen: "gen1", engine: "node", value: 0.83, unit: "ms", detail: "render 0.40 ms · API 0.59 ms" },
-      { id: "ssr-n2", label: "Node Engine · Gen2", gen: "gen2", engine: "node", value: 1.09, unit: "ms", detail: "render 0.54 ms · API 0.67 ms" },
-      { id: "ssr-b2", label: "Blood + Node · Gen2", gen: "gen2", engine: "blood", value: 1.15, unit: "ms", detail: "render 0.63 ms (+0.81 ms IPC)" },
+      { id: "api", label: "JSON API (/api/probe)", tag: "standalone", value: 0.25, unit: "ms", detail: "p50 server handler · Blood + V8 in-process", highlight: true },
+      { id: "burst", label: "React SSR · 16-way burst", tag: "standalone", value: 0.28, unit: "ms", detail: "p95 0.42 ms · 32 concurrent requests", highlight: true },
+      { id: "seq", label: "React SSR · single client", tag: "standalone", value: 0.48, unit: "ms", detail: "render 0.28 ms · load 0.10 ms" },
+      { id: "blood-node", label: "React SSR · Blood + Node 22", tag: "full node", value: 0.82, unit: "ms", detail: "full Node.js APIs + JSON Cloud Logging" },
     ],
   },
   {
     id: "cold",
     label: "Cold Start & Image",
-    headlineStat: "2.03×",
-    headlineCopy: "faster scale-from-zero on Standalone (399 ms vs 811 ms) with less than half the container image size (189 MB vs 404 MB).",
-    subnote: "Measured on fresh scale-from-zero Cloud Run revisions (1 vCPU, 512 MiB, startup CPU boost enabled). Lower is better.",
+    headlineStat: "399 ms",
+    headlineCopy: "scale-from-zero cold start on Cloud Run — half the time and less than half the image size of a Node.js container.",
+    subnote: "Standalone packs Blood, V8, React routes, CSS, and public assets into one 53 MB Linux executable running on debian:bookworm-slim with no Node.js installed.",
     bars: [
-      { id: "c-s", label: "Standalone · Cold TTFB", gen: "gen1", engine: "standalone", value: 399, unit: "ms", detail: "189 MB image (53 MB ELF binary on bookworm-slim)", highlight: true },
-      { id: "c-b", label: "Blood + Node · Cold TTFB", gen: "gen1", engine: "blood", value: 811, unit: "ms", detail: "404 MB image (node:22.24-bookworm-slim)" },
+      { id: "cold-sa", label: "Cold start · Standalone (Blood + V8)", tag: "189 MB image", value: 399, unit: "ms", detail: "53 MB binary on OS-only debian:bookworm-slim", highlight: true },
+      { id: "cold-bn", label: "Cold start · Blood + Node 22", tag: "404 MB image", value: 811, unit: "ms", detail: "node:22.24-bookworm-slim + node_modules" },
+    ],
+  },
+  {
+    id: "deploy",
+    label: "Build & Deploy",
+    headlineStat: "0.65 s",
+    headlineCopy: "to cross-compile the entire Linux x64 Blood + V8 binary locally — ship an OS-only container with no remote build step.",
+    subnote: "vessel build --standalone --target linux-x64 compiles from macOS or Linux in under a second. Your Cloud Run image needs no npm ci, no TypeScript, and no Node.js layer.",
+    bars: [
+      { id: "b-reg", label: "vessel build (bundle + tsc parallel)", tag: "local", value: 0.43, unit: "s", detail: "6 routes · esbuild + tsgo + prerender", highlight: true },
+      { id: "b-sa", label: "vessel build --standalone (linux-x64)", tag: "local", value: 0.65, unit: "s", detail: "outputs single 53 MB Linux ELF binary", highlight: true },
+      { id: "b-img", label: "OS-only Docker package (no build stage)", tag: "COPY only", value: 1.9, unit: "s", detail: "FROM debian:bookworm-slim + COPY binary" },
+    ],
+  },
+  {
+    id: "zerojs",
+    label: "Zero-JS Output",
+    headlineStat: "0 B",
+    headlineCopy: "browser JavaScript shipped on static/prerendered pages — verified automatically at build time with vessel explain.",
+    subnote: "Vessel strips client hydration completely when a page needs no hooks, while keeping full React interactivity on dynamic routes like this one.",
+    bars: [
+      { id: "js-static", label: "/static-page (prerender = true)", tag: "mode: html", value: 0, unit: "KB", detail: "760 B HTML · 0 B client JS", highlight: true },
+      { id: "js-home", label: "/ (interactive canvas + hooks)", tag: "mode: full", value: 77.3, unit: "KB", detail: "React 19 + Vessel client runtime (gzipped)" },
     ],
   },
 ]
 
-export const LIVE_ENDPOINTS = [
-  { label: "Blood · Gen2", mode: "blood-gen2", url: "https://blood-gen2---vessel-cloud-run-m3or2v2pna-uc.a.run.app" },
-  { label: "Blood · Gen1", mode: "blood-gen1", url: "https://blood-gen1---vessel-cloud-run-m3or2v2pna-uc.a.run.app" },
-  { label: "Node · Gen2", mode: "node-gen2", url: "https://node-gen2---vessel-cloud-run-m3or2v2pna-uc.a.run.app" },
-  { label: "Node · Gen1", mode: "node-gen1", url: "https://node-gen1---vessel-cloud-run-m3or2v2pna-uc.a.run.app" },
-  { label: "Standalone · Gen2", mode: "standalone-gen2", url: "https://standalone-gen2---vessel-cloud-run-standalone-m3or2v2pna-uc.a.run.app" },
-  { label: "Standalone · Gen1", mode: "standalone-gen1", url: "https://standalone-gen1---vessel-cloud-run-standalone-m3or2v2pna-uc.a.run.app" },
+export const LIVE_SHOWCASE_MODES = [
+  {
+    label: "Standalone · Blood + V8",
+    mode: "standalone-gen1",
+    url: "https://vessel-cloud-run-standalone-1031356865188.us-central1.run.app",
+  },
+  {
+    label: "Regular · Blood + Node 22",
+    mode: "blood-gen2",
+    url: "https://vessel-cloud-run-1031356865188.us-central1.run.app",
+  },
 ] as const

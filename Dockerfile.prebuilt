@@ -1,0 +1,16 @@
+# OS-only Cloud Run image — no remote npm ci, no TypeScript, no Node.js runtime.
+# Cross-compile locally in ~0.65 s first:
+#   npm run build -- --standalone --target linux-x64
+# Then package and ship:
+#   docker build -f Dockerfile.prebuilt -t $IMAGE .
+FROM debian:bookworm-slim
+WORKDIR /app
+ENV PORT=8080 \
+    DEPLOY_MODE=standalone-prebuilt \
+    RUNTIME_LABEL=blood-v8-standalone
+
+COPY --chown=65532:65532 dist/vessel-cloud-run ./vessel-cloud-run
+
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/app/vessel-cloud-run", "--host", "0.0.0.0"]
