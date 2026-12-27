@@ -6,47 +6,30 @@ Reference deployment and diagnostic demo showing how to host [Vessel](https://ve
 2. **Direct Node.js 22** (`--engine node` — same [Dockerfile](./Dockerfile), zero rebuild)
 3. **Standalone executable** (Blood + embedded V8, no Node.js at runtime — [Dockerfile.standalone](./Dockerfile.standalone))
 
-## Quick Deploy to Cloud Run
+## Quick Deploy to Cloud Run (No Docker, No Build)
 
-Make sure you're authenticated with `gcloud` and have a default project set (`gcloud config set project <PROJECT_ID>`).
-
-### Option A: One-command script (sets `VESSEL_ORIGIN` automatically)
-
-Cloud Run service URLs follow a deterministic format (`https://<service>-<project-number>.<region>.run.app`), so [`deploy.sh`](./deploy.sh) pre-computes `VESSEL_ORIGIN` on the very first deploy:
+Cross-compile the standalone Linux x64 Blood binary locally (`~0.5 s`) and upload `dist/` directly onto Cloud Run's managed `osonly24` runtime with `--no-build` (`~13.6 s` total — zero Dockerfile, zero local Docker, zero Cloud Build):
 
 ```sh
-# Blood + Node.js 22 (default)
-./deploy.sh blood
+npm run build -- --standalone --target linux-x64
 
-# Direct Node.js 22 (--engine node, single process)
-./deploy.sh node
-
-# Experimental standalone binary (Blood + embedded V8)
-./deploy.sh standalone
+gcloud beta run deploy vessel-cloud-run \
+  --source dist \
+  --no-build \
+  --base-image=osonly24 \
+  --command=./vessel-cloud-run \
+  --args="--host,0.0.0.0" \
+  --region us-central1 \
+  --allow-unauthenticated
 ```
 
-Override defaults with environment variables:
+Or run `./deploy.sh` to do the same thing while automatically pre-wiring `VESSEL_ORIGIN` to Cloud Run's deterministic `https://<service>-<project-number>.<region>.run.app` URL:
 
 ```sh
-SERVICE=my-vessel-app REGION=us-central1 ./deploy.sh node
+./deploy.sh             # Standalone Blood binary via --no-build on osonly24 (default)
+./deploy.sh blood       # Regular Blood + Node.js 22 container
+./deploy.sh node        # Direct --engine node container
 ```
-
-### Option B: Direct `gcloud run deploy --source .`
-
-```sh
-PROJECT_ID=$(gcloud config get-value project)
-PROJECT_NUM=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-SERVICE=vessel-cloud-run
-REGION=us-central1
-
-gcloud run deploy "$SERVICE" \
-  --source . \
-  --region "$REGION" \
-  --allow-unauthenticated \
-  --set-env-vars "VESSEL_ACCESS_LOG=json,VESSEL_ORIGIN=https://${SERVICE}-${PROJECT_NUM}.${REGION}.run.app"
-```
-
-To run `--engine node` with the same image, add `--args="--engine,node"`.
 
 ---
 

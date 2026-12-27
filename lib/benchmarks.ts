@@ -45,13 +45,12 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
   {
     id: "deploy",
     label: "Build & Deploy",
-    headlineStat: "0.53 s",
-    headlineCopy: "to cross-compile the Linux x64 binary locally. Ship an OS-only image with no remote build.",
-    subnote: "vessel build --standalone --target linux-x64 compiles from macOS or Linux in half a second.",
+    headlineStat: "14.1 s",
+    headlineCopy: "from local TypeScript source to live HTTPS on Cloud Run. No Dockerfile, no Docker, no Cloud Build.",
+    subnote: "Cross-compile to linux-x64 in 0.53 s, then upload dist/ directly onto Cloud Run's managed osonly24 runtime with --no-build.",
     bars: [
-      { id: "b-reg", label: "vessel build (bundle + tsc)", tag: "local", value: 0.37, unit: "s", detail: "6 routes · esbuild + tsgo in parallel", highlight: true },
       { id: "b-sa", label: "vessel build --standalone (linux-x64)", tag: "local", value: 0.53, unit: "s", detail: "single 53 MB Linux ELF binary", highlight: true },
-      { id: "b-img", label: "OS-only Docker package", tag: "COPY only", value: 0.9, unit: "s", detail: "FROM debian:bookworm-slim + COPY binary" },
+      { id: "b-deploy", label: "gcloud beta run deploy --no-build", tag: "osonly24", value: 13.6, unit: "s", detail: "upload + revision + traffic routing (no container build)", highlight: true },
     ],
   },
   {
