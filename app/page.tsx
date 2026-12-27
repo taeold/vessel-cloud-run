@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { type LoadContext, type PageProps } from "vessel-react"
-import { CLOUD_RUN_METRICS, LIVE_SHOWCASE_MODES, type PerfTab } from "../lib/benchmarks"
+import { CLOUD_RUN_METRICS, type PerfTab } from "../lib/benchmarks"
 import { CirculationCanvas } from "../lib/circulation"
 import { getRuntimeSnapshot, recordPulse } from "../lib/runtime.server"
 import "../lib/fonts.css"
@@ -18,7 +18,6 @@ export function action() {
 type LiveSample = {
   n: number
   rttMs: number
-  engine: string
   handlerMs: number | null
   instanceId: string
 }
@@ -43,25 +42,17 @@ const DEPLOY_TABS = {
   prebuilt: {
     label: "OS-only · no remote build",
     cmd: "npm run build -- --standalone --target linux-x64 && docker build -f Dockerfile.prebuilt -t $IMG . && gcloud run deploy vessel-cloud-run --image $IMG",
-    note: "0.5 s local cross-compile → 6-line debian:bookworm-slim image (no npm ci, no Node.js, ~20 MB pushed).",
+    note: "0.5 s local cross-compile → 6-line debian:bookworm-slim image (~20.6 MB pushed).",
   },
   source: {
     label: "1-command script",
     cmd: "./deploy.sh standalone",
-    note: "Builds and deploys the single Blood + V8 binary to Cloud Run and sets VESSEL_ORIGIN automatically.",
-  },
-  regular: {
-    label: "Blood + Node 22",
-    cmd: "./deploy.sh blood",
-    note: "Full Node.js 22 runtime + native Blood HTTP listener + structured JSON Cloud Logging.",
+    note: "Builds and deploys the single Blood executable to Cloud Run and sets VESSEL_ORIGIN automatically.",
   },
 } as const
 
 export default function Page({ data, pending }: PageProps<typeof load, typeof action>) {
   const { runtime } = data
-  const isStandalone = runtime.deployMode.includes("standalone")
-  const activeModeKey = isStandalone ? "standalone" : "blood"
-  const runtimeDisplay = isStandalone ? "Blood + V8" : "Blood + Node 22"
 
   const [activeTabId, setActiveTabId] = useState<PerfTab["id"]>("ssr")
   const [deployTab, setDeployTab] = useState<keyof typeof DEPLOY_TABS>("prebuilt")
@@ -93,12 +84,10 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
         const res = await fetch(`/api/probe?run=${Date.now()}-${idx}`, { cache: "no-store" })
         const rttMs = Math.round(performance.now() - t0)
         const st = res.headers.get("server-timing")
-        const engine = res.headers.get("x-bless-engine") ?? "blood"
         const json = await res.json() as { runtime?: { instanceId?: string } }
         return {
           n: idx + 1,
           rttMs,
-          engine,
           handlerMs: parseTimingNum(st, "handler"),
           instanceId: json.runtime?.instanceId ?? "—",
         } satisfies LiveSample
@@ -181,7 +170,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
             <dl className="vitals-strip" aria-label="Live container telemetry">
               <div>
                 <dt>Engine</dt>
-                <dd>{runtimeDisplay}</dd>
+                <dd>Blood</dd>
               </div>
               <div>
                 <dt>Instance</dt>
@@ -207,7 +196,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               <code>0.2.0-alpha.19</code>.
             </p>
             <p className="rail-note">
-              Blood packs the app and V8 into one 53 MB binary in 0.5 s. No Node.js in the container.
+              Blood compiles the app into one 53 MB Linux binary in 0.5 s.
             </p>
           </div>
 
@@ -297,7 +286,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Engine</th>
                       <th>Server handler</th>
                       <th>Client RTT</th>
                       <th>Instance</th>
@@ -307,7 +295,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                     {samples.map(s => (
                       <tr key={s.n}>
                         <td>{s.n}</td>
-                        <td>{s.engine}</td>
                         <td>{s.handlerMs !== null ? `${s.handlerMs.toFixed(2)} ms` : "—"}</td>
                         <td>{s.rttMs} ms</td>
                         <td>{s.instanceId}</td>
@@ -321,21 +308,6 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                   <code>Server-Timing</code> headers.
                 </p>
               )}
-            </div>
-
-            <div className="rev-switcher">
-              <span className="rev-switcher-label">Live on Cloud Run</span>
-              <div className="rev-links">
-                {LIVE_SHOWCASE_MODES.map(ep => (
-                  <a
-                    key={ep.mode}
-                    href={ep.url}
-                    className={activeModeKey === ep.mode ? "rev-link current" : "rev-link"}
-                  >
-                    {ep.label}
-                  </a>
-                ))}
-              </div>
             </div>
           </div>
         </section>
@@ -351,7 +323,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
           <div className="circ-body">
             <div className="tab-row" role="tablist" aria-label="Deploy mode">
-              {(["prebuilt", "source", "regular"] as const).map(key => (
+              {(["prebuilt", "source"] as const).map(key => (
                 <button
                   key={key}
                   type="button"
