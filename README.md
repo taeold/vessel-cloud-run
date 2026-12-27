@@ -88,6 +88,8 @@ gcloud logging read \
 ```
 
 ### 4. Known Cloud Run incompatibility: GFE trace headers bypass `cache` and `prerender`
+Tracked upstream in [handotdev/vessel#30](https://github.com/handotdev/vessel/issues/30).
+
 Google Frontend (GFE) unconditionally injects `traceparent` and `x-cloud-trace-context` on every Cloud Run request. Because Vessel's public-read allowlist (`packages/blessjs/src/cache.mjs` and `native/src/prerender.blood`) only permits browser headers plus six `Forwarded`/`X-Forwarded-*`/`X-Real-IP` headers, any request through Cloud Run is treated as having `"custom request headers"`:
 - Routes with `export const cache = { seconds: 30 }` return `X-Bless-Cache: bypass` on every request.
 - Routes with `export const prerender = true` fall through to live SSR (`X-Bless-Cache: none`) instead of serving the prerendered HTML archive.
