@@ -70,12 +70,12 @@ export const CLOUD_RUN_METRICS: PerfTab[] = [
 export const LIVE_SHOWCASE_MODES = [
   {
     label: "Standalone · Blood + V8",
-    mode: "standalone-gen1",
+    mode: "standalone",
     url: "https://vessel-cloud-run-standalone-1031356865188.us-central1.run.app",
   },
   {
     label: "Regular · Blood + Node 22",
-    mode: "blood-gen2",
+    mode: "blood",
     url: "https://vessel-cloud-run-1031356865188.us-central1.run.app",
   },
 ] as const

@@ -70,6 +70,9 @@ const DEPLOY_TABS = {
 
 export default function Page({ data, pending }: PageProps<typeof load, typeof action>) {
   const { runtime } = data
+  const isStandalone = runtime.deployMode.includes("standalone")
+  const activeModeKey = isStandalone ? "standalone" : "blood"
+  const runtimeDisplay = isStandalone ? "Blood + V8" : "Blood + Node 22"
   const [activeTabId, setActiveTabId] = useState<PerfTab["id"]>("ssr")
   const [deployTab, setDeployTab] = useState<keyof typeof DEPLOY_TABS>("prebuilt")
   const [copied, setCopied] = useState(false)
@@ -162,8 +165,8 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
               Blood <em>runs</em> through Vessels.
             </h1>
             <p className="circ-lead">
-              Your Vessel app is alive on Google Cloud Run — powered by Blood on{" "}
-              <code>{runtime.revision}</code> ({runtime.deployMode}) with sub-millisecond React SSR.
+              Your Vessel app is alive on Google Cloud Run — powered by Blood with
+              sub-millisecond React SSR and zero-JS static pages.
             </p>
 
             <div className="circ-actions">
@@ -194,12 +197,12 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
 
             <dl className="vitals-strip" aria-label="Live container telemetry">
               <div>
-                <dt>Service</dt>
-                <dd title={runtime.service}>{runtime.service}</dd>
+                <dt>Engine</dt>
+                <dd>{runtimeDisplay}</dd>
               </div>
               <div>
-                <dt>Mode</dt>
-                <dd>{runtime.deployMode}</dd>
+                <dt>Service</dt>
+                <dd title={runtime.service}>{runtime.service}</dd>
               </div>
               <div>
                 <dt>Instance</dt>
@@ -300,7 +303,7 @@ export default function Page({ data, pending }: PageProps<typeof load, typeof ac
                   <a
                     key={ep.mode}
                     href={ep.url}
-                    className={runtime.deployMode === ep.mode ? "rev-link current" : "rev-link"}
+                    className={activeModeKey === ep.mode ? "rev-link current" : "rev-link"}
                   >
                     {ep.label}
                   </a>
